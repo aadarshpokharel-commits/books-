@@ -8,20 +8,22 @@ import {
   Search,
   ShoppingBag,
   User,
-  Menu,
   X,
-  ArrowRight,
+  Home,
+  BookOpen,
+  Feather,
+  Mail,
 } from "lucide-react";
 import { Book, Genre, SiteSettings } from "@/types/store";
 import { useStore } from "@/components/providers/StoreProvider";
 import { cn, formatCurrency, getBookPriceRange } from "@/lib/format";
 
 const NAV_LINKS = [
-  { label: "Home", href: "/" },
-  { label: "Books", href: "/books" },
-  { label: "About", href: "/about" },
-  { label: "Journal", href: "/journal" },
-  { label: "Contact", href: "/contact" },
+  { label: "Home", href: "/", icon: Home },
+  { label: "Books", href: "/books", icon: BookOpen },
+  { label: "About", href: "/about", icon: User },
+  { label: "Journal", href: "/journal", icon: Feather },
+  { label: "Contact", href: "/contact", icon: Mail },
 ];
 
 export function SiteHeader({
@@ -37,7 +39,6 @@ export function SiteHeader({
   const router = useRouter();
   const { itemCount, openCart, isSearchOpen, openSearch, closeSearch } = useStore();
   const [scrolled, setScrolled] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
@@ -48,20 +49,15 @@ export function SiteHeader({
   }, []);
 
   useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!isSearchOpen && !mobileMenuOpen) return;
+    if (!isSearchOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         closeSearch();
-        setMobileMenuOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isSearchOpen, mobileMenuOpen, closeSearch]);
+  }, [isSearchOpen, closeSearch]);
 
   // Hide global storefront chrome on /admin routes for a focused workspace
   if (pathname?.startsWith("/admin")) return null;
@@ -154,7 +150,7 @@ export function SiteHeader({
             <Link
               href="/account"
               aria-label="Reader Account & Orders"
-              className="hidden sm:inline-flex p-2.5 text-[#20201E]/80 hover:text-[#A66B4B] transition-colors rounded-sm"
+              className="inline-flex p-2.5 text-[#20201E]/80 hover:text-[#A66B4B] transition-colors rounded-sm"
             >
               <User className="w-[18px] h-[18px]" strokeWidth={1.6} />
             </Link>
@@ -176,88 +172,58 @@ export function SiteHeader({
                 {itemCount}
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-              aria-expanded={mobileMenuOpen}
-              className="md:hidden p-2 -mr-1.5 text-[#20201E] hover:text-[#A66B4B] transition-colors"
-            >
-              {mobileMenuOpen ? (
-                <X className="w-5 h-5" />
-              ) : (
-                <Menu className="w-5 h-5" />
-              )}
-            </button>
           </div>
         </div>
       </header>
 
-      {/* Mobile Navigation Drawer */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <div
-            className="fixed inset-0 z-[70] md:hidden"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mobile Navigation"
-          >
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-[#20201E]/40 backdrop-blur-[2px]"
-              onClick={() => setMobileMenuOpen(false)}
-            />
-            <motion.nav
-              aria-label="Mobile"
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute right-0 top-0 bottom-0 w-[82%] max-w-sm bg-[#F8F6F1] shadow-2xl px-7 py-7 flex flex-col"
-            >
-              <div className="flex items-center justify-between pb-6 border-b border-[#20201E]/10">
-                <span className="font-serif text-base tracking-[0.14em] uppercase text-[#20201E]">
-                  {siteSettings.brandName}
+      {/* Mobile Floating Rounded Bottom Navigation */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-24px)] max-w-[400px] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="flex items-center justify-between gap-1 rounded-full bg-[#F8F6F1]/94 backdrop-blur-md border border-[#20201E]/12 p-1.5 shadow-[0_12px_34px_-12px_rgba(32,32,30,0.34)]">
+          {NAV_LINKS.map((link) => {
+            const Icon = link.icon;
+            const active =
+              link.href === "/"
+                ? pathname === "/"
+                : pathname?.startsWith(link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-2 px-1 transition-colors min-h-[48px]",
+                  active
+                    ? "text-[#F8F6F1]"
+                    : "text-[#5C5852] hover:text-[#20201E]"
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="mobile-bottom-nav-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 rounded-full bg-[#20201E] shadow-sm"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon
+                  className={cn(
+                    "relative z-10 w-[17px] h-[17px]",
+                    active && "text-[#F8F6F1]"
+                  )}
+                  strokeWidth={active ? 1.9 : 1.6}
+                  aria-hidden="true"
+                />
+                <span className="relative z-10 text-[9.5px] tracking-[0.06em] font-medium leading-none">
+                  {link.label}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  aria-label="Close navigation menu"
-                  className="p-2 -mr-2 text-[#20201E]"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <ul className="mt-8 space-y-5">
-                {NAV_LINKS.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="flex items-center justify-between font-serif text-2xl text-[#20201E] hover:text-[#A66B4B] transition-colors"
-                    >
-                      <span>{link.label}</span>
-                      <ArrowRight className="w-4 h-4 opacity-40" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-auto pt-8 border-t border-[#20201E]/10 space-y-3">
-                <Link
-                  href="/account"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2.5 text-sm text-[#5C5852] hover:text-[#20201E]"
-                >
-                  <User className="w-4 h-4" />
-                  <span>Orders &amp; Account</span>
-                </Link>
-              </div>
-            </motion.nav>
-          </div>
-        )}
-      </AnimatePresence>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Search Overlay */}
       <AnimatePresence>

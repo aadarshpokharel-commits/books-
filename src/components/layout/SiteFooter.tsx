@@ -47,7 +47,7 @@ export function SiteFooter({
   };
 
   return (
-    <footer className="bg-[#20201E] text-[#F8F6F1] border-t border-[#F8F6F1]/8">
+    <footer className="bg-[#20201E] text-[#F8F6F1] border-t border-[#F8F6F1]/8 pb-24 md:pb-0">
       <div className="mx-auto max-w-[1380px] px-5 sm:px-8 lg:px-12 py-16 lg:py-20">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-12 lg:gap-10">
           {/* Brand & Author Intro */}
