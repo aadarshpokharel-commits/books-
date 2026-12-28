@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getAdminAccessState } from "@/lib/auth";
 import { getStoreSnapshot } from "@/lib/db";
 import { getAuditLogs } from "@/lib/audit";
+import { isKvConfigured } from "@/lib/kv";
 import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,13 @@ export default async function AdminPage() {
       initialAuditLogs={auditLogs}
       adminEmail={access.session.email}
       authMode={access.session.mode}
+      storageLabel={
+        access.session.mode === "supabase"
+          ? "Supabase Auth + RLS"
+          : isKvConfigured()
+          ? "Upstash Redis (Persistent)"
+          : "Local JSON Store"
+      }
       mfaEnrolled={access.session.mfaEnrolled}
     />
   );

@@ -55,12 +55,14 @@ export function AdminDashboardClient({
   initialAuditLogs = [],
   adminEmail,
   authMode,
+  storageLabel,
   mfaEnrolled = false,
 }: {
   initialData: StoreDatabase;
   initialAuditLogs?: AuditLogEntry[];
   adminEmail: string;
   authMode: "supabase" | "local";
+  storageLabel?: string;
   mfaEnrolled?: boolean;
 }) {
   const router = useRouter();
@@ -277,7 +279,7 @@ export function AdminDashboardClient({
       <div className="p-5 border-t border-[#F8F6F1]/10 space-y-3 text-xs">
         <p className="text-[#9E998F] truncate">{adminEmail}</p>
         <p className="text-[10px] uppercase tracking-[0.14em] text-[#B59A72]">
-          {authMode === "supabase" ? "Supabase Auth + RLS" : "Private Local Mode"}
+          {storageLabel || (authMode === "supabase" ? "Supabase Auth + RLS" : "Local JSON Store")}
         </p>
         <Link
           href="/"

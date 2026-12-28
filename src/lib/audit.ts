@@ -3,6 +3,7 @@ import path from "path";
 import crypto from "crypto";
 import { isSupabaseConfigured } from "./supabase/config";
 import { createSupabaseAdminClient } from "./supabase/server";
+import { isKvConfigured, kvGetJson, kvSetJson } from "./kv";
 
 export interface AuditLogEntry {
   id: string;
@@ -14,6 +15,7 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
+const KV_AUDIT_KEY = "authors-edition:audit:v1";
 const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 const AUDIT_FILE = IS_SERVERLESS
   ? path.join("/tmp", "authors-edition", "audit-logs.json")
@@ -69,6 +71,17 @@ export async function recordAuditLog(entry: {
     }
   }
 
+  if (isKvConfigured()) {
+    try {
+      const existing = (await kvGetJson<AuditLogEntry[]>(KV_AUDIT_KEY)) ?? [];
+      const updated = [record, ...existing].slice(0, MAX_LOCAL_LOGS);
+      await kvSetJson(KV_AUDIT_KEY, updated);
+      return;
+    } catch {
+      // fall through to local/memory
+    }
+  }
+
   const existing = readLocalLogs();
   const updated = [record, ...existing].slice(0, MAX_LOCAL_LOGS);
   globalForAudit.__aeAuditLogs = updated;
@@ -101,5 +114,15 @@ export async function getAuditLogs(limit = 50): Promise<AuditLogEntry[]> {
       }));
     }
   }
+
+  if (isKvConfigured()) {
+    try {
+      const logs = (await kvGetJson<AuditLogEntry[]>(KV_AUDIT_KEY)) ?? [];
+      return logs.slice(0, limit);
+    } catch {
+      // fall through
+    }
+  }
+
   return readLocalLogs().slice(0, limit);
 }

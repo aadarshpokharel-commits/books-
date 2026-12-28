@@ -4,6 +4,7 @@ import path from "path";
 import { cookies } from "next/headers";
 import { isSupabaseConfigured } from "./supabase/config";
 import { createSupabaseServerClient } from "./supabase/server";
+import { isKvConfigured, kvExists, kvSetJson } from "./kv";
 
 export const SESSION_COOKIE_NAME = "ae_admin_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours idle/max-age for admin security
@@ -63,10 +64,29 @@ function readRevokedTokens(): Set<string> {
   return mem;
 }
 
-function revokeLocalTokenJti(jti: string): void {
+async function isTokenRevoked(jti: string): Promise<boolean> {
+  if (readRevokedTokens().has(jti)) return true;
+  if (isKvConfigured()) {
+    try {
+      return await kvExists(`ae:revoked:${jti}`);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+async function revokeLocalTokenJti(jti: string): Promise<void> {
   const set = readRevokedTokens();
   set.add(jti);
   globalForAuth.__aeRevokedTokens = set;
+  if (isKvConfigured()) {
+    try {
+      await kvSetJson(`ae:revoked:${jti}`, { revokedAt: Date.now() }, Math.ceil(SESSION_TTL_MS / 1000));
+    } catch {
+      // fall through
+    }
+  }
   try {
     const dir = path.dirname(REVOKED_FILE);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -198,6 +218,7 @@ export async function getAdminAccessState(): Promise<AdminAccessState> {
   if (!token) return { status: "unauthenticated" };
   const verified = verifyLocalSessionToken(token);
   if (!verified) return { status: "unauthenticated" };
+  if (await isTokenRevoked(verified.jti)) return { status: "unauthenticated" };
 
   return {
     status: "authenticated_admin",
@@ -323,7 +344,7 @@ export async function clearAdminSession(): Promise<string | null> {
     const verified = verifyLocalSessionToken(token);
     if (verified) {
       email = verified.email;
-      revokeLocalTokenJti(verified.jti);
+      await revokeLocalTokenJti(verified.jti);
     }
   }
   cookieStore.set(SESSION_COOKIE_NAME, "", {

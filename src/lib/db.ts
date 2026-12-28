@@ -16,6 +16,9 @@ import {
 import { INITIAL_STORE_DATA } from "./seed-data";
 import { isSupabaseConfigured } from "./supabase/config";
 import { createSupabaseAdminClient } from "./supabase/server";
+import { isKvConfigured, kvGetJson, kvSetJson } from "./kv";
+
+const KV_STORE_KEY = "authors-edition:store:v1";
 
 const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 const DATA_DIR = IS_SERVERLESS
@@ -97,6 +100,45 @@ function writeLocalStore(db: StoreDatabase): void {
   } catch {
     // Keep updated copy in memory on read-only serverless filesystems
   }
+}
+
+async function readPersistentStore(): Promise<StoreDatabase> {
+  if (isKvConfigured()) {
+    try {
+      const existing = await kvGetJson<Partial<StoreDatabase>>(KV_STORE_KEY);
+      if (existing) {
+        const normalized: StoreDatabase = {
+          genres: existing.genres ?? INITIAL_STORE_DATA.genres,
+          books: existing.books ?? INITIAL_STORE_DATA.books,
+          reviews: existing.reviews ?? [],
+          journalPosts: existing.journalPosts ?? INITIAL_STORE_DATA.journalPosts,
+          orders: existing.orders ?? [],
+          newsletterSubscribers: existing.newsletterSubscribers ?? [],
+          contactMessages: existing.contactMessages ?? [],
+          siteSettings: existing.siteSettings ?? INITIAL_STORE_DATA.siteSettings,
+        };
+        globalForStore.__aeMemoryStore = normalized;
+        return normalized;
+      }
+      // First run against empty Upstash Redis: seed initial catalogue permanently
+      const seed = structuredClone(INITIAL_STORE_DATA);
+      await kvSetJson(KV_STORE_KEY, seed);
+      globalForStore.__aeMemoryStore = seed;
+      return seed;
+    } catch (err) {
+      console.error("Upstash Redis read failed, falling back:", err);
+    }
+  }
+  return readLocalStore();
+}
+
+async function writePersistentStore(db: StoreDatabase): Promise<void> {
+  globalForStore.__aeMemoryStore = db;
+  if (isKvConfigured()) {
+    await kvSetJson(KV_STORE_KEY, db);
+    return;
+  }
+  writeLocalStore(db);
 }
 
 // ---------------------------------------------------------------------------
@@ -360,7 +402,7 @@ export async function getStoreSnapshot(): Promise<StoreDatabase> {
     }
   }
 
-  return readLocalStore();
+  return await readPersistentStore();
 }
 
 export async function getPublicStoreData() {
@@ -488,7 +530,7 @@ export async function saveBook(book: Book): Promise<Book> {
     }
   }
 
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   if (normalized.heroFeatured) {
     db.books = db.books.map((b) =>
       b.id === normalized.id ? b : { ...b, heroFeatured: false }
@@ -504,7 +546,7 @@ export async function saveBook(book: Book): Promise<Book> {
   } else {
     db.books.push(normalized);
   }
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return normalized;
 }
 
@@ -516,10 +558,10 @@ export async function deleteBookById(id: string): Promise<boolean> {
       return true;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   const prevLen = db.books.length;
   db.books = db.books.filter((b) => b.id !== id);
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return db.books.length < prevLen;
 }
 
@@ -546,11 +588,11 @@ export async function saveGenre(genre: Genre): Promise<Genre> {
       return normalized;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   const idx = db.genres.findIndex((g) => g.id === normalized.id);
   if (idx >= 0) db.genres[idx] = normalized;
   else db.genres.push(normalized);
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return normalized;
 }
 
@@ -567,14 +609,14 @@ export async function reorderGenres(orderedIds: string[]): Promise<Genre[]> {
       return snap.genres;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   db.genres = db.genres
     .map((g) => {
       const pos = orderedIds.indexOf(g.id);
       return pos >= 0 ? { ...g, sortOrder: pos + 1 } : g;
     })
     .sort((a, b) => a.sortOrder - b.sortOrder);
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return db.genres;
 }
 
@@ -586,11 +628,11 @@ export async function deleteGenreById(id: string): Promise<boolean> {
       return true;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   const prev = db.genres.length;
   db.genres = db.genres.filter((g) => g.id !== id);
   db.books = db.books.map((b) => (b.genreId === id ? { ...b, genreId: null } : b));
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return db.genres.length < prev;
 }
 
@@ -626,11 +668,11 @@ export async function saveJournalPost(post: JournalPost): Promise<JournalPost> {
       return normalized;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   const idx = db.journalPosts.findIndex((p) => p.id === normalized.id);
   if (idx >= 0) db.journalPosts[idx] = normalized;
   else db.journalPosts.unshift(normalized);
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return normalized;
 }
 
@@ -642,10 +684,10 @@ export async function deleteJournalPostById(id: string): Promise<boolean> {
       return true;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   const prev = db.journalPosts.length;
   db.journalPosts = db.journalPosts.filter((p) => p.id !== id);
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return db.journalPosts.length < prev;
 }
 
@@ -676,9 +718,9 @@ export async function addReview(
       return newReview;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   db.reviews.unshift(newReview);
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return newReview;
 }
 
@@ -720,11 +762,11 @@ export async function updateReview(
       };
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   const idx = db.reviews.findIndex((r) => r.id === id);
   if (idx < 0) return null;
   db.reviews[idx] = { ...db.reviews[idx], ...patch };
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return db.reviews[idx];
 }
 
@@ -736,10 +778,10 @@ export async function deleteReviewById(id: string): Promise<boolean> {
       return true;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   const prev = db.reviews.length;
   db.reviews = db.reviews.filter((r) => r.id !== id);
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return db.reviews.length < prev;
 }
 
@@ -805,7 +847,7 @@ export async function createOrderRecord(order: Order): Promise<Order> {
     }
   }
 
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   // Decrement physical inventory atomically inside store update
   for (const item of order.items) {
     if (!item.isDigital) {
@@ -817,7 +859,7 @@ export async function createOrderRecord(order: Order): Promise<Order> {
     }
   }
   db.orders.unshift(order);
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return order;
 }
 
@@ -897,7 +939,7 @@ export async function updateOrderRecord(
     }
   }
 
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   const idx = db.orders.findIndex((o) => o.id === id);
   if (idx < 0) return null;
   const current = db.orders[idx];
@@ -933,7 +975,7 @@ export async function updateOrderRecord(
   }
 
   db.orders[idx] = updated;
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return updated;
 }
 
@@ -992,7 +1034,7 @@ export async function consumeDigitalDownloadToken(token: string): Promise<{
     }
   }
 
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   for (const order of db.orders) {
     const dl = order.digitalDownloads.find((d) => d.token === token);
     if (dl) {
@@ -1012,7 +1054,7 @@ export async function consumeDigitalDownloadToken(token: string): Promise<{
         };
       }
       dl.downloadCount += 1;
-      writeLocalStore(db);
+      await writePersistentStore(db);
       return {
         ok: true,
         filePath: dl.filePath,
@@ -1065,7 +1107,7 @@ export async function addNewsletterSubscriber(
     }
   }
 
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   const existing = db.newsletterSubscribers.find(
     (s) => s.email.toLowerCase() === normalizedEmail
   );
@@ -1080,7 +1122,7 @@ export async function addNewsletterSubscriber(
     subscribedAt: new Date().toISOString(),
   };
   db.newsletterSubscribers.unshift(subscriber);
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return { subscriber, alreadyExists: false };
 }
 
@@ -1092,10 +1134,10 @@ export async function deleteSubscriberById(id: string): Promise<boolean> {
       return true;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   const prev = db.newsletterSubscribers.length;
   db.newsletterSubscribers = db.newsletterSubscribers.filter((s) => s.id !== id);
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return db.newsletterSubscribers.length < prev;
 }
 
@@ -1122,9 +1164,9 @@ export async function addContactMessage(
       return newMsg;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   db.contactMessages.unshift(newMsg);
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return newMsg;
 }
 
@@ -1139,11 +1181,11 @@ export async function markMessageRead(
       return;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   const msg = db.contactMessages.find((m) => m.id === id);
   if (msg) {
     msg.isRead = isRead;
-    writeLocalStore(db);
+    await writePersistentStore(db);
   }
 }
 
@@ -1179,9 +1221,9 @@ export async function saveSiteSettings(
       return updated;
     }
   }
-  const db = readLocalStore();
+  const db = await readPersistentStore();
   db.siteSettings = updated;
-  writeLocalStore(db);
+  await writePersistentStore(db);
   return updated;
 }
 
