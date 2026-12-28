@@ -17,27 +17,57 @@ import { INITIAL_STORE_DATA } from "./seed-data";
 import { isSupabaseConfigured } from "./supabase/config";
 import { createSupabaseAdminClient } from "./supabase/server";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const DATA_DIR = IS_SERVERLESS
+  ? path.join("/tmp", "authors-edition", "data")
+  : path.join(process.cwd(), "data");
 const STORE_FILE = path.join(DATA_DIR, "store.json");
-const UPLOADS_DIR = path.join(process.cwd(), "public", "uploads");
-const EBOOKS_DIR = path.join(DATA_DIR, "ebooks");
+const UPLOADS_DIR = IS_SERVERLESS
+  ? path.join("/tmp", "authors-edition", "uploads")
+  : path.join(process.cwd(), "public", "uploads");
+const EBOOKS_DIR = IS_SERVERLESS
+  ? path.join("/tmp", "authors-edition", "ebooks")
+  : path.join(process.cwd(), "data", "ebooks");
 
-function ensureDirs() {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-  if (!fs.existsSync(EBOOKS_DIR)) fs.mkdirSync(EBOOKS_DIR, { recursive: true });
+const globalForStore = globalThis as typeof globalThis & {
+  __aeMemoryStore?: StoreDatabase;
+};
+
+function ensureDirs(): boolean {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    if (!fs.existsSync(EBOOKS_DIR)) fs.mkdirSync(EBOOKS_DIR, { recursive: true });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function readLocalStore(): StoreDatabase {
-  ensureDirs();
-  if (!fs.existsSync(STORE_FILE)) {
-    fs.writeFileSync(STORE_FILE, JSON.stringify(INITIAL_STORE_DATA, null, 2), "utf8");
-    return structuredClone(INITIAL_STORE_DATA);
-  }
   try {
+    const writable = ensureDirs();
+    if (!writable) {
+      if (!globalForStore.__aeMemoryStore) {
+        globalForStore.__aeMemoryStore = structuredClone(INITIAL_STORE_DATA);
+      }
+      return globalForStore.__aeMemoryStore;
+    }
+
+    if (!fs.existsSync(STORE_FILE)) {
+      const seed = structuredClone(INITIAL_STORE_DATA);
+      try {
+        fs.writeFileSync(STORE_FILE, JSON.stringify(seed, null, 2), "utf8");
+      } catch {
+        // Read-only fallback
+      }
+      globalForStore.__aeMemoryStore = seed;
+      return seed;
+    }
+
     const raw = fs.readFileSync(STORE_FILE, "utf8");
     const parsed = JSON.parse(raw) as StoreDatabase;
-    return {
+    const normalized: StoreDatabase = {
       genres: parsed.genres ?? INITIAL_STORE_DATA.genres,
       books: parsed.books ?? INITIAL_STORE_DATA.books,
       reviews: parsed.reviews ?? [],
@@ -47,16 +77,26 @@ function readLocalStore(): StoreDatabase {
       contactMessages: parsed.contactMessages ?? [],
       siteSettings: parsed.siteSettings ?? INITIAL_STORE_DATA.siteSettings,
     };
+    globalForStore.__aeMemoryStore = normalized;
+    return normalized;
   } catch {
-    return structuredClone(INITIAL_STORE_DATA);
+    if (!globalForStore.__aeMemoryStore) {
+      globalForStore.__aeMemoryStore = structuredClone(INITIAL_STORE_DATA);
+    }
+    return globalForStore.__aeMemoryStore;
   }
 }
 
 function writeLocalStore(db: StoreDatabase): void {
-  ensureDirs();
-  const tmpFile = `${STORE_FILE}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), "utf8");
-  fs.renameSync(tmpFile, STORE_FILE);
+  globalForStore.__aeMemoryStore = db;
+  try {
+    if (!ensureDirs()) return;
+    const tmpFile = `${STORE_FILE}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), "utf8");
+    fs.renameSync(tmpFile, STORE_FILE);
+  } catch {
+    // Keep updated copy in memory on read-only serverless filesystems
+  }
 }
 
 // ---------------------------------------------------------------------------

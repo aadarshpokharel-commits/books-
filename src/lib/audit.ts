@@ -14,17 +14,26 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
-const AUDIT_FILE = path.join(process.cwd(), "data", "audit-logs.json");
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const AUDIT_FILE = IS_SERVERLESS
+  ? path.join("/tmp", "authors-edition", "audit-logs.json")
+  : path.join(process.cwd(), "data", "audit-logs.json");
 const MAX_LOCAL_LOGS = 200;
+
+const globalForAudit = globalThis as typeof globalThis & {
+  __aeAuditLogs?: AuditLogEntry[];
+};
 
 function readLocalLogs(): AuditLogEntry[] {
   try {
-    if (!fs.existsSync(AUDIT_FILE)) return [];
-    const parsed = JSON.parse(fs.readFileSync(AUDIT_FILE, "utf8"));
-    return Array.isArray(parsed) ? parsed : [];
+    if (fs.existsSync(AUDIT_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(AUDIT_FILE, "utf8"));
+      if (Array.isArray(parsed)) return parsed;
+    }
   } catch {
-    return [];
+    // fallback to memory
   }
+  return globalForAudit.__aeAuditLogs ?? [];
 }
 
 export async function recordAuditLog(entry: {
@@ -60,11 +69,12 @@ export async function recordAuditLog(entry: {
     }
   }
 
+  const existing = readLocalLogs();
+  const updated = [record, ...existing].slice(0, MAX_LOCAL_LOGS);
+  globalForAudit.__aeAuditLogs = updated;
   try {
     const dir = path.dirname(AUDIT_FILE);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    const existing = readLocalLogs();
-    const updated = [record, ...existing].slice(0, MAX_LOCAL_LOGS);
     fs.writeFileSync(AUDIT_FILE, JSON.stringify(updated, null, 2), "utf8");
   } catch {
     // Non-blocking audit persistence error

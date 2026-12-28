@@ -7,7 +7,14 @@ import { createSupabaseServerClient } from "./supabase/server";
 
 export const SESSION_COOKIE_NAME = "ae_admin_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours idle/max-age for admin security
-const REVOKED_FILE = path.join(process.cwd(), "data", "revoked-sessions.json");
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const REVOKED_FILE = IS_SERVERLESS
+  ? path.join("/tmp", "authors-edition", "revoked-sessions.json")
+  : path.join(process.cwd(), "data", "revoked-sessions.json");
+
+const globalForAuth = globalThis as typeof globalThis & {
+  __aeRevokedTokens?: Set<string>;
+};
 
 function getSessionSecret(): string {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
@@ -41,21 +48,28 @@ function signPayload(payload: string): string {
 }
 
 function readRevokedTokens(): Set<string> {
+  const mem = globalForAuth.__aeRevokedTokens ?? new Set<string>();
   try {
-    if (!fs.existsSync(REVOKED_FILE)) return new Set();
-    const arr = JSON.parse(fs.readFileSync(REVOKED_FILE, "utf8"));
-    return new Set(Array.isArray(arr) ? arr : []);
+    if (fs.existsSync(REVOKED_FILE)) {
+      const arr = JSON.parse(fs.readFileSync(REVOKED_FILE, "utf8"));
+      if (Array.isArray(arr)) {
+        for (const item of arr) mem.add(String(item));
+      }
+    }
   } catch {
-    return new Set();
+    // ignore
   }
+  globalForAuth.__aeRevokedTokens = mem;
+  return mem;
 }
 
 function revokeLocalTokenJti(jti: string): void {
+  const set = readRevokedTokens();
+  set.add(jti);
+  globalForAuth.__aeRevokedTokens = set;
   try {
     const dir = path.dirname(REVOKED_FILE);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    const set = readRevokedTokens();
-    set.add(jti);
     const trimmed = Array.from(set).slice(-500);
     fs.writeFileSync(REVOKED_FILE, JSON.stringify(trimmed), "utf8");
   } catch {

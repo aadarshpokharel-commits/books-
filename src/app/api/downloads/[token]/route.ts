@@ -37,15 +37,21 @@ export async function GET(
 
   // Local protected file streaming with path-traversal protection
   const baseDir = path.resolve(getEbooksBaseDir());
-  const resolved = path.resolve(baseDir, result.filePath);
+  const bundledDir = path.resolve(path.join(process.cwd(), "data", "ebooks"));
+  let resolved = path.resolve(baseDir, result.filePath);
   if (!resolved.startsWith(baseDir) || !fs.existsSync(resolved)) {
-    return NextResponse.json(
-      {
-        error:
-          "Digital manuscript file is not uploaded yet. Please contact the author.",
-      },
-      { status: 404 }
-    );
+    const fallback = path.resolve(bundledDir, result.filePath);
+    if (fallback.startsWith(bundledDir) && fs.existsSync(fallback)) {
+      resolved = fallback;
+    } else {
+      return NextResponse.json(
+        {
+          error:
+            "Digital manuscript file is not uploaded yet. Please contact the author.",
+        },
+        { status: 404 }
+      );
+    }
   }
 
   const fileBuffer = fs.readFileSync(resolved);

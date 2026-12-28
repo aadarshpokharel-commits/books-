@@ -31,9 +31,17 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const { siteSettings } = await getPublicStoreData();
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const rawUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+  let metadataBase: URL;
+  try {
+    metadataBase = new URL(rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl}`);
+  } catch {
+    metadataBase = new URL("http://localhost:3000");
+  }
   return {
-    metadataBase: new URL(siteUrl),
+    metadataBase,
     title: {
       default: `${siteSettings.brandName} — ${siteSettings.brandTagline}`,
       template: `%s | ${siteSettings.brandName}`,
