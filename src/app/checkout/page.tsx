@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getPublicStoreData } from "@/lib/db";
+import { getCustomerSession } from "@/lib/customer-auth";
 import { CheckoutClient } from "@/components/checkout/CheckoutClient";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,10 @@ export const metadata: Metadata = {
 };
 
 export default async function CheckoutPage() {
-  const { siteSettings } = await getPublicStoreData();
+  const [{ siteSettings }, customer] = await Promise.all([
+    getPublicStoreData(),
+    getCustomerSession(),
+  ]);
   return (
     <div className="bg-[#F8F6F1] min-h-screen py-14 sm:py-20">
       <div className="mx-auto max-w-[1380px] px-5 sm:px-8 lg:px-12">
@@ -26,6 +30,7 @@ export default async function CheckoutPage() {
           paymentMethods={siteSettings.paymentMethods}
           currency={siteSettings.currency}
           currencySymbol={siteSettings.currencySymbol}
+          initialCustomer={customer}
         />
       </div>
     </div>

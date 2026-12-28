@@ -19,6 +19,7 @@ next-env.d.ts
 
 # Runtime local datastore, uploads, & session state
 /data/store.json
+/data/customers.json
 /data/audit-logs.json
 /data/revoked-sessions.json
 /public/uploads/*

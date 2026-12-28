@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession, getRequestClientIp, isTrustedSameOrigin } from "@/lib/auth";
-import { updateOrderRecord } from "@/lib/db";
+import { getStoreSnapshot, updateOrderRecord } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
+import { sendBookDeliveryEmail } from "@/lib/email";
 
 export async function PATCH(
   req: NextRequest,
@@ -31,5 +32,14 @@ export async function PATCH(
     },
     ipAddress: getRequestClientIp(req.headers),
   });
-  return NextResponse.json({ ok: true, order: updated });
+  let emailDelivery: { sent: boolean; skipped?: boolean; error?: string } | undefined;
+  if (patch.paymentStatus === "paid") {
+    const snap = await getStoreSnapshot();
+    emailDelivery = await sendBookDeliveryEmail({
+      order: updated,
+      brandName: snap.siteSettings.brandName,
+    });
+  }
+
+  return NextResponse.json({ ok: true, order: updated, emailDelivery });
 }

@@ -18,6 +18,10 @@ import { PaymentMethodConfig, ShippingMethodOption } from "@/types/store";
 import { useStore } from "@/components/providers/StoreProvider";
 import { formatCurrency } from "@/lib/format";
 import { BookCover } from "@/components/ui/BookCover";
+import {
+  AuthenticatedCustomer,
+  CustomerAuthForm,
+} from "@/components/account/CustomerAuthForm";
 
 const formSchema = z.object({
   customerName: z.string().trim().min(2, "Full name is required."),
@@ -39,14 +43,19 @@ export function CheckoutClient({
   paymentMethods,
   currency,
   currencySymbol,
+  initialCustomer,
 }: {
   shippingMethods: ShippingMethodOption[];
   paymentMethods: PaymentMethodConfig[];
   currency: string;
   currencySymbol: string;
+  initialCustomer: AuthenticatedCustomer | null;
 }) {
   const router = useRouter();
   const { cart, subtotal, clearCart } = useStore();
+  const [customer, setCustomer] = useState<AuthenticatedCustomer | null>(
+    initialCustomer
+  );
   const hasPhysical = cart.some((item) => !item.isDigital);
 
   const enabledShipping = shippingMethods.filter((m) => m.enabled);
@@ -74,13 +83,14 @@ export function CheckoutClient({
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<CheckoutFormValues>({
     resolver: zodResolver(formSchema),
     mode: "onBlur",
     defaultValues: {
-      customerName: "",
-      customerEmail: "",
+      customerName: initialCustomer?.fullName || "",
+      customerEmail: initialCustomer?.email || "",
       customerPhone: "",
       addressLine1: "",
       addressLine2: "",
@@ -109,6 +119,55 @@ export function CheckoutClient({
           Browse Bookstore
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
+      </div>
+    );
+  }
+
+  // STRICT CLIENT GATE (paired with server-side 401 gate on POST /api/orders)
+  if (!customer) {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        <div className="lg:col-span-7">
+          <CustomerAuthForm
+            heading="Sign In to Place Your Order"
+            subtitle="Customers must sign in or create an account with a valid @gmail.com address before ordering. Your shopping bag is saved right here."
+            onSuccess={(loggedIn) => {
+              setCustomer(loggedIn);
+              setValue("customerName", loggedIn.fullName);
+              setValue("customerEmail", loggedIn.email);
+            }}
+          />
+        </div>
+        <aside className="lg:col-span-5 bg-white border border-[#20201E]/12 p-7 sm:p-8 space-y-5">
+          <h3 className="font-serif text-2xl text-[#20201E]">
+            Saved in Your Bag ({cart.length})
+          </h3>
+          <ul className="divide-y divide-[#20201E]/10 text-sm">
+            {cart.map((item) => (
+              <li
+                key={`${item.bookId}-${item.formatId}`}
+                className="py-3 flex justify-between gap-3"
+              >
+                <span className="truncate">
+                  {item.quantity} × <strong>{item.title}</strong> ({item.formatType})
+                </span>
+                <span className="tabular-nums shrink-0">
+                  {formatCurrency(
+                    item.unitPrice * item.quantity,
+                    currencySymbol,
+                    currency
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex justify-between pt-3 border-t border-[#20201E]/10 text-sm">
+            <span className="text-[#77736D]">Subtotal</span>
+            <span className="font-serif text-xl tabular-nums">
+              {formatCurrency(subtotal, currencySymbol, currency)}
+            </span>
+          </div>
+        </aside>
       </div>
     );
   }
@@ -195,22 +254,19 @@ export function CheckoutClient({
 
             <div>
               <label htmlFor="customerEmail" className="editorial-label">
-                Email Address *
+                Verified Delivery Gmail *
               </label>
               <input
                 id="customerEmail"
                 type="email"
                 autoComplete="email"
-                required
-                aria-invalid={Boolean(errors.customerEmail)}
-                className="editorial-input"
-                {...register("customerEmail")}
+                readOnly
+                value={customer.email}
+                className="editorial-input bg-[#EFEBE3]/70 text-[#4F4C46] cursor-not-allowed"
               />
-              {errors.customerEmail && (
-                <p className="mt-1 text-xs text-[#9E2A2B]">
-                  {errors.customerEmail.message}
-                </p>
-              )}
+              <p className="mt-1 text-[11px] text-[#77736D]">
+                Digital books and order receipts are delivered to this Gmail.
+              </p>
             </div>
 
             <div>

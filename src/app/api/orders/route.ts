@@ -4,12 +4,38 @@ import { checkoutSchema } from "@/lib/validation";
 import { createOrderRecord, findOrderByIdOrNumber, getStoreSnapshot } from "@/lib/db";
 import { generateOrderNumber } from "@/lib/format";
 import { isRazorpayConfigured, isStripeConfigured } from "@/lib/supabase/config";
+import { getCustomerSession } from "@/lib/customer-auth";
+import { isValidGmail } from "@/lib/gmail";
+import { sendOrderConfirmationEmail } from "@/lib/email";
 import { Order, OrderItem } from "@/types/store";
 
 export async function POST(req: NextRequest) {
   try {
+    // STRICT SERVER-SIDE GATE: Customers must be signed in with a valid Gmail to order
+    const customerSession = await getCustomerSession();
+    if (!customerSession) {
+      return NextResponse.json(
+        {
+          error: "Please sign in with a valid Gmail account before placing an order.",
+          requiresAuth: true,
+        },
+        { status: 401 }
+      );
+    }
+
+    if (!isValidGmail(customerSession.email)) {
+      return NextResponse.json(
+        { error: "Only valid @gmail.com accounts can place orders." },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
-    const parsed = checkoutSchema.safeParse(body);
+    const parsed = checkoutSchema.safeParse({
+      ...body,
+      customerEmail: customerSession.email,
+      customerName: body.customerName || customerSession.fullName,
+    });
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message || "Please check your order details." },
@@ -147,8 +173,8 @@ export async function POST(req: NextRequest) {
     const order: Order = {
       id: `ord-${crypto.randomUUID().slice(0, 8)}`,
       orderNumber: generateOrderNumber(),
-      customerName: data.customerName,
-      customerEmail: data.customerEmail.toLowerCase(),
+      customerName: data.customerName || customerSession.fullName,
+      customerEmail: customerSession.email.toLowerCase(),
       customerPhone: data.customerPhone,
       shippingAddress: hasPhysical
         ? {
@@ -182,6 +208,12 @@ export async function POST(req: NextRequest) {
 
     const created = await createOrderRecord(order);
 
+    const emailStatus = await sendOrderConfirmationEmail({
+      order: created,
+      brandName: snap.siteSettings.brandName,
+      currencySymbol: snap.siteSettings.currencySymbol,
+    });
+
     return NextResponse.json({
       ok: true,
       order: {
@@ -193,6 +225,7 @@ export async function POST(req: NextRequest) {
         paymentMethod: created.paymentMethod,
         paymentStatus: created.paymentStatus,
       },
+      emailDelivery: emailStatus,
     });
   } catch {
     return NextResponse.json(

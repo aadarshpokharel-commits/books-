@@ -310,13 +310,30 @@ export function OrdersManager({
       body: JSON.stringify(patch),
     });
     if (res.ok) {
-      onNotify(
-        patch.paymentStatus === "paid"
-          ? "Order marked Paid — digital download links issued."
-          : "Order updated."
-      );
+      const json = await res.json();
+      if (patch.paymentStatus === "paid") {
+        onNotify(
+          json.emailDelivery?.sent
+            ? "Order marked Paid — book delivered to customer Gmail!"
+            : "Order marked Paid — download links unlocked in customer Account. (Add RESEND_API_KEY in Vercel to auto-email Gmail.)"
+        );
+      } else {
+        onNotify("Order updated.");
+      }
       await onChanged();
     }
+  };
+
+  const sendToGmail = async (order: Order) => {
+    const res = await fetch(`/api/admin/orders/${order.id}/deliver`, {
+      method: "POST",
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      onNotify(json.error || "Could not send email right now.");
+      return;
+    }
+    onNotify(json.message || `Sent book to ${order.customerEmail}!`);
   };
 
   return (
@@ -437,6 +454,20 @@ export function OrdersManager({
                   </div>
                 </div>
               </div>
+              {order.paymentStatus === "paid" && (
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#20201E]/8">
+                  <p className="text-[11px] text-[#77736D]">
+                    Delivery Gmail: <strong className="text-[#20201E]">{order.customerEmail}</strong>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => sendToGmail(order)}
+                    className="inline-flex items-center gap-1.5 bg-[#A66B4B] text-[#F8F6F1] px-4 py-2 text-[11px] uppercase tracking-[0.14em] hover:bg-[#20201E] transition-colors"
+                  >
+                    Send / Resend Book to Gmail
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

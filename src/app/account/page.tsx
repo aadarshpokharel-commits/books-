@@ -1,11 +1,28 @@
 import type { Metadata } from "next";
+import { getCustomerSession } from "@/lib/customer-auth";
+import { getPublicStoreData, getStoreSnapshot } from "@/lib/db";
 import { AccountLookupClient } from "@/components/account/AccountLookupClient";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
-  title: "Account & Orders",
+  title: "Reader Account & Orders",
 };
 
-export default function AccountPage() {
+export default async function AccountPage() {
+  const [customer, { siteSettings }] = await Promise.all([
+    getCustomerSession(),
+    getPublicStoreData(),
+  ]);
+
+  let orders: Awaited<ReturnType<typeof getStoreSnapshot>>["orders"] = [];
+  if (customer) {
+    const snap = await getStoreSnapshot();
+    orders = snap.orders.filter(
+      (o) => o.customerEmail.toLowerCase() === customer.email.toLowerCase()
+    );
+  }
+
   return (
     <div className="bg-[#F8F6F1] min-h-screen py-14 sm:py-20">
       <div className="mx-auto max-w-[1380px] px-5 sm:px-8 lg:px-12">
@@ -17,7 +34,12 @@ export default function AccountPage() {
             Account &amp; Orders
           </h1>
         </header>
-        <AccountLookupClient />
+        <AccountLookupClient
+          initialCustomer={customer}
+          initialOrders={orders}
+          currency={siteSettings.currency}
+          currencySymbol={siteSettings.currencySymbol}
+        />
       </div>
     </div>
   );
