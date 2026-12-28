@@ -1,0 +1,5 @@
+AUTHOR'S EDITION — DIGITAL EDITION PLACEHOLDER
+Title: The Unconquered Mind: The Psychology of Pride and Humiliation
+
+Replace this file by uploading your full EPUB or PDF manuscript inside the
+Admin Dashboard (or in Supabase Storage under the private `ebooks` bucket).

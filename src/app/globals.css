@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-ivory: #f8f6f1;
+  --color-beige: #efebe3;
+  --color-stone: #e4ded3;
+  --color-charcoal: #20201e;
+  --color-ink: #171715;
+  --color-muted: #77736d;
+  --color-terracotta: #a66b4b;
+  --color-terracotta-deep: #8b563a;
+  --color-bronze: #b59a72;
+
+  --font-serif: var(--font-playfair), "Playfair Display", Georgia, serif;
+  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  --surface-ivory: #f8f6f1;
+  --surface-beige: #efebe3;
+  --text-charcoal: #20201e;
+  --text-muted: #77736d;
+  --accent-terracotta: #a66b4b;
+  --accent-bronze: #b59a72;
+  --border-hairline: rgba(32, 32, 30, 0.11);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--surface-ivory);
+  color: var(--text-charcoal);
+}
+
+body {
+  background-color: var(--surface-ivory);
+  color: var(--text-charcoal);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle paper grain texture overlay for editorial warmth */
+.editorial-paper {
+  background-image: radial-gradient(
+    rgba(32, 32, 30, 0.03) 0.5px,
+    transparent 0.5px
+  );
+  background-size: 18px 18px;
+}
+
+/* Accessible visually hidden utility */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Focus visible ring matching editorial palette */
+:where(a:any-link, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--accent-terracotta);
+  outline-offset: 2px;
+}
+
+/* Animated editorial link underline */
+.nav-link-underline {
+  position: relative;
+}
+
+.nav-link-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 1px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-link-underline:hover::after,
+.nav-link-underline[data-active="true"]::after {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+/* Realistic book jacket shadow & subtle depth */
+.book-jacket-shadow {
+  box-shadow:
+    -1px 0 0 rgba(0, 0, 0, 0.08) inset,
+    6px 10px 24px -8px rgba(24, 20, 16, 0.28),
+    18px 28px 54px -20px rgba(24, 20, 16, 0.22);
+}
+
+.book-jacket-shadow-lg {
+  box-shadow:
+    -2px 0 0 rgba(0, 0, 0, 0.12) inset,
+    14px 20px 38px -12px rgba(24, 20, 16, 0.34),
+    28px 40px 72px -22px rgba(24, 20, 16, 0.24);
+}
+
+/* Hide scrollbars cleanly for horizontal editorial rails */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Respect reduced motion cleanly on custom transitions */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .nav-link-underline::after {
+    transition-duration: 0.01s;
+  }
+}
+
+/* Custom editorial form fields */
+.editorial-input {
+  width: 100%;
+  background-color: #ffffff;
+  border: 1px solid rgba(32, 32, 30, 0.18);
+  padding: 0.75rem 0.95rem;
+  font-size: max(0.95rem, 16px);
+  color: #20201e;
+  border-radius: 2px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.editorial-input:hover {
+  border-color: rgba(32, 32, 30, 0.38);
+}
+
+.editorial-input:focus {
+  border-color: #a66b4b;
+  outline: 2px solid rgba(166, 107, 75, 0.22);
+  outline-offset: 0;
+}
+
+.editorial-input:user-invalid {
+  border-color: #9e2a2b;
+}
+
+.editorial-label {
+  display: block;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: #4f4c46;
+  margin-bottom: 0.4rem;
+}
+
+/* Prose styling for journal articles */
+.editorial-prose p {
+  margin-bottom: 1.5rem;
+  line-height: 1.85;
+  font-size: 1.0625rem;
+  color: #2f2e2a;
+}
+
+.editorial-prose p:first-of-type::first-letter {
+  font-family: var(--font-serif);
+  float: left;
+  font-size: 3.6rem;
+  line-height: 0.82;
+  padding-right: 0.6rem;
+  padding-top: 0.18rem;
+  color: #a66b4b;
+}
+
+/* Smooth page-fade entrance */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes aeFadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .ae-fade-up {
+    animation: aeFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
