@@ -71,14 +71,14 @@ export function BookCard({
         className
       )}
     >
-      {/* Book Cover Stage */}
+      {/* Book Cover Stage — uniform size across all cards */}
       <Link
         href={`/books/${book.slug}`}
         className={cn(
-          "relative block overflow-hidden px-6 py-8 sm:px-9 sm:py-11 flex items-center justify-center transition-colors duration-500",
+          "relative block overflow-hidden px-7 py-10 sm:px-10 sm:py-12 flex items-center justify-center transition-colors duration-500",
           variant === "featured"
-            ? "md:col-span-6 lg:col-span-6 py-12 sm:py-16"
-            : "w-full"
+            ? "md:col-span-6 lg:col-span-6"
+            : "w-full aspect-[4/5]"
         )}
         style={{
           backgroundColor:
@@ -90,7 +90,7 @@ export function BookCard({
         <div
           className={cn(
             "w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-2 group-hover:scale-[1.02]",
-            variant === "featured" ? "max-w-[260px] sm:max-w-[300px]" : "max-w-[215px]"
+            variant === "featured" ? "max-w-[260px]" : "max-w-[220px]"
           )}
         >
           <BookCover

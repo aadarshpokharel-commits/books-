@@ -808,8 +808,12 @@ export function BooksManager({
                       const f = e.target.files?.[0];
                       if (f) {
                         handleUpload(f, "image", (url) => {
-                          setEditing({ ...editing, coverImageUrl: url });
-                          onNotify("Cover thumbnail uploaded.");
+                          setEditing({
+                            ...editing,
+                            coverImageUrl: url,
+                            coverHasTypography: true,
+                          });
+                          onNotify("Cover thumbnail uploaded (duplicate text overlay disabled automatically).");
                         });
                       }
                     }}
@@ -1018,7 +1022,7 @@ export function BooksManager({
                         handleUpload(f, "image", async (url) => {
                           await patchBookQuick(
                             book,
-                            { coverImageUrl: url },
+                            { coverImageUrl: url, coverHasTypography: true },
                             `Updated cover thumbnail for “${book.title}”.`
                           );
                         });
@@ -1141,7 +1145,7 @@ export function BooksManager({
                             handleUpload(f, "image", async (url) => {
                               await patchBookQuick(
                                 book,
-                                { coverImageUrl: url },
+                                { coverImageUrl: url, coverHasTypography: true },
                                 `Updated cover thumbnail for “${book.title}”.`
                               );
                             });

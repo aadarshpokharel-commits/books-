@@ -420,25 +420,12 @@ export function HomepageClient({
             </Link>
           </Reveal>
 
-          <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-x-8 gap-y-14">
-            {books.slice(0, 4).map((book, idx) => {
+          <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-7 gap-y-12">
+            {books.slice(0, 4).map((book) => {
               const genre = genres.find((g) => g.id === book.genreId);
-              // Asymmetric editorial layout: first row large (7) + medium (5), second row medium (5) + large (7)
-              const colSpan =
-                idx === 0
-                  ? "lg:col-span-7"
-                  : idx === 1
-                  ? "lg:col-span-5"
-                  : idx === 2
-                  ? "lg:col-span-5"
-                  : "lg:col-span-7";
               return (
-                <StaggerItem key={book.id} className={colSpan}>
-                  <BookCard
-                    book={book}
-                    genre={genre}
-                    variant={idx === 0 || idx === 3 ? "featured" : "default"}
-                  />
+                <StaggerItem key={book.id}>
+                  <BookCard book={book} genre={genre} variant="default" />
                 </StaggerItem>
               );
             })}

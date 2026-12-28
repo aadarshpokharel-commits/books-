@@ -51,6 +51,15 @@ export function BookCover({
 
   const effectiveSubtitle = colonSub || book.subtitle;
 
+  const isUploadedCover =
+    Boolean(book.coverImageUrl) &&
+    (book.coverImageUrl.startsWith("/api/media/") ||
+      book.coverImageUrl.startsWith("/uploads/") ||
+      book.coverImageUrl.startsWith("https://"));
+
+  const showOverlayTypography =
+    !book.coverHasTypography && !isUploadedCover;
+
   return (
     <div
       className={cn(
@@ -82,8 +91,8 @@ export function BookCover({
         />
       )}
 
-      {/* Editable Editorial Typography Overlay (when cover art is text-free) */}
-      {!book.coverHasTypography && (
+      {/* Editable Editorial Typography Overlay (only for text-free seed/background art) */}
+      {showOverlayTypography && (
         <>
           <div
             aria-hidden="true"
