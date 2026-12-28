@@ -1,6 +1,16 @@
+function isValidHttpUrl(val?: string): boolean {
+  if (!val) return false;
+  try {
+    const parsed = new URL(val);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export function isSupabaseConfigured(): boolean {
   return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    isValidHttpUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
       process.env.SUPABASE_SERVICE_ROLE_KEY
   );
@@ -8,7 +18,7 @@ export function isSupabaseConfigured(): boolean {
 
 export function isSupabaseClientConfigured(): boolean {
   return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    isValidHttpUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
 }

@@ -105,21 +105,22 @@ function writeLocalStore(db: StoreDatabase): void {
 
 export async function getStoreSnapshot(): Promise<StoreDatabase> {
   if (isSupabaseConfigured()) {
-    const supabase = createSupabaseAdminClient();
-    if (supabase) {
-      const [
-        genresRes,
-        booksRes,
-        formatsRes,
-        reviewsRes,
-        postsRes,
-        ordersRes,
-        itemsRes,
-        downloadsRes,
-        subsRes,
-        msgsRes,
-        settingsRes,
-      ] = await Promise.all([
+    try {
+      const supabase = createSupabaseAdminClient();
+      if (supabase) {
+        const [
+          genresRes,
+          booksRes,
+          formatsRes,
+          reviewsRes,
+          postsRes,
+          ordersRes,
+          itemsRes,
+          downloadsRes,
+          subsRes,
+          msgsRes,
+          settingsRes,
+        ] = await Promise.all([
         supabase.from("genres").select("*").order("sort_order", { ascending: true }),
         supabase.from("books").select("*").order("sort_order", { ascending: true }),
         supabase.from("book_formats").select("*").order("sort_order", { ascending: true }),
@@ -353,6 +354,9 @@ export async function getStoreSnapshot(): Promise<StoreDatabase> {
         })),
         siteSettings,
       };
+      }
+    } catch (err) {
+      console.error("Supabase getStoreSnapshot failed, falling back to local seed:", err);
     }
   }
 
